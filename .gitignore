@@ -1,7 +1,7 @@
 node_modules
 # Keep environment variables out of version control
 .env
-
+package-lock.json
 /src/generated/prisma
 /coverage
 /.vscode
@@ -15,3 +15,4 @@ node_modules
 .DS_Store
 .angular
 .angular/cache
+package-lock.json
