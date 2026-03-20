@@ -1,0 +1,13 @@
+{
+    "recommendation": "HOLD",
+    "targetPrice3M": 115,
+    "targetPrice1Y": 150,
+    "stopLoss": 95,
+    "riskLevel": "MEDIUM",
+    "reasoning": "The stock is above its cost base but technicals show a downtrend with price below 50‑ and 200‑day averages and a bearish MACD, indicating limited short‑term upside.",
+    "technicalSummary": "Downtrend confirmed by Death Cross, MACD bearish, price below key moving averages; RSI at 46 shows neutral momentum.",
+    "fundamentalSummary": "No fundamental data supplied, but the position has already generated a 34.6% unrealized gain.",
+    "newsSentiment": "NEUTRAL",
+    "forecastedReturnPct": 42.9,
+    "suggestedAction": "Hold the shares, place a stop‑loss near ₹95, and target around ₹115 in the next three months."
+}

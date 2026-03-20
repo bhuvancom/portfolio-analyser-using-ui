@@ -1,0 +1,183 @@
+<div class="detail-shell" *ngIf="!isLoading && analysis">
+  <header class="detail-header">
+    <div class="back-nav">
+      <button class="back-link" routerLink="/home">← Back to Dashboard</button>
+      <div class="header-btns">
+        <button class="refresh-btn secondary" (click)="deleteAnalysis()">Delete Report</button>
+        <button class="refresh-btn" (click)="showRefreshModal = true">Re-run AI Analysis</button>
+      </div>
+    </div>
+    <div class="summary-hero panel">
+      <div class="score-badge shadow-glow">
+        <span class="label">Diversification</span>
+        <span class="value">{{ analysis.diversificationScore }}</span>
+      </div>
+      <div class="hero-text">
+        <h1>AI Analysis Report</h1>
+        <p class="timestamp">{{ analysis.createdAt | date:'medium' }}</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Failed State View (Only if no data at all) -->
+  <div class="failed-report-state panel" *ngIf="analysis.status === 'failed' && !analysis.stockAdvices?.length">
+    <div class="err-icon">⚠️</div>
+    <h2>Analysis Generation Failed</h2>
+    <p class="err-desc">{{ analysis.portfolioSummary }}</p>
+    <div class="err-actions">
+        <button class="refresh-btn" (click)="showRefreshModal = true">Retry with Different Parameters</button>
+    </div>
+  </div>
+
+  <!-- Partial Failed Banner (If we have some data but the job failed) -->
+  <div class="failed-report-state panel error-banner" *ngIf="analysis.status === 'failed' && analysis.stockAdvices?.length">
+    <div class="err-icon small-icon">⚠️</div>
+    <div class="banner-text">
+        <h3>Partial Analysis Only</h3>
+        <p>{{ analysis.portfolioSummary }}</p>
+    </div>
+    <button class="refresh-btn small" (click)="showRefreshModal = true">Retry</button>
+  </div>
+
+  <!-- Refreshing State View -->
+  <div class="failed-report-state panel refreshing-state" *ngIf="analysis.status === 'refreshing'">
+    <div class="err-icon animate-spin">⚙️</div>
+    <h2>Analysis in Progress</h2>
+    <p class="err-desc">We are currently analyzing your portfolio holdings one by one. Results will appear here in real-time.</p>
+    <div class="progress-info" *ngIf="analysis.stockAdvices?.length">
+        Analyzed {{ analysis.stockAdvices.length }} holdings so far...
+    </div>
+  </div>
+
+  <main class="detail-content" *ngIf="analysis.status === 'completed' || analysis.status === 'failed' || (analysis.status === 'refreshing' && analysis.stockAdvices?.length)">
+    <section class="summary-box panel">
+      <h3>Portfolio Summary</h3>
+      <p>{{ analysis.portfolioSummary }}</p>
+    </section>
+
+    <div class="stats-row">
+      <div class="stat-item panel gradient-blue">
+        <span class="label">Top Performer</span>
+        <span class="value">{{ analysis.topPerformer }}</span>
+      </div>
+      <div class="stat-item panel gradient-orange">
+        <span class="label">Worst Performer</span>
+        <span class="value">{{ analysis.worstPerformer }}</span>
+      </div>
+    </div>
+
+    <!-- Desktop Chart -->
+    <section class="chart-section panel desktop-visuals">
+      <h3>Price vs Target Comparison</h3>
+      <div class="chart-container">
+        <canvas baseChart [data]="chartData" [options]="chartOptions" type="bar"></canvas>
+      </div>
+    </section>
+
+    <!-- Mobile-Friendly Visualization (Visible only on small screens) -->
+    <section class="chart-section panel mobile-visuals">
+      <h3>Price vs Target Tracker</h3>
+      <div class="tracker-list">
+        <ng-container *ngFor="let s of analysis.stockAdvices">
+          <div class="tracker-item" *ngIf="s.recommendation !== 'ERROR' && s.targetPrice1Y">
+            <div class="tracker-header">
+              <span class="sym">{{ s.tradingSymbol }}</span>
+              <span class="pct" [class.positive]="s.targetPrice1Y > s.currentPrice" [class.negative]="s.targetPrice1Y <= s.currentPrice">
+                {{ ((s.targetPrice1Y - s.currentPrice) / s.currentPrice * 100) | number:'1.1-1' }}%
+              </span>
+            </div>
+            <div class="tracker-bar">
+               <div class="tracker-fill" 
+                    [style.width.%]="(s.currentPrice / (s.targetPrice1Y > s.currentPrice ? s.targetPrice1Y : s.currentPrice)) * 100"
+                    [class.bull]="s.targetPrice1Y > s.currentPrice"
+                    [class.bear]="s.targetPrice1Y <= s.currentPrice">
+               </div>
+               <div class="target-marker" [style.left.%]="(s.targetPrice1Y / (s.targetPrice1Y > s.currentPrice ? s.targetPrice1Y : s.currentPrice)) * 100"></div>
+            </div>
+            <div class="tracker-footer">
+               <span>Now: ₹{{ s.currentPrice | number:'1.0-2' }}</span>
+               <span>Target: ₹{{ s.targetPrice1Y | number:'1.0-2' }}</span>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+
+    <!-- Advice Cards -->
+    <section class="advices-section">
+      <h3>Stock Recommendations</h3>
+      <div class="advice-grid">
+        <div class="advice-card panel" *ngFor="let s of analysis.stockAdvices">
+          <header>
+            <span class="symbol">{{ s.tradingSymbol }}</span>
+            <span class="rec-badge" [class]="s.recommendation.toLowerCase()">{{ s.recommendation }}</span>
+          </header>
+          <div class="prices">
+            <div class="price">
+              <span class="lbl">Now</span>
+              <span class="val">{{ formatCurrency(s.currentPrice) }}</span>
+            </div>
+            <div class="price">
+              <span class="lbl">Target</span>
+              <span class="val">{{ formatCurrency(s.targetPrice1Y) }}</span>
+            </div>
+          </div>
+          <p class="reason">{{ s.reasoning }}</p>
+          <div class="technical shadow-inset" *ngIf="s.technicalSummary">
+            {{ s.technicalSummary }}
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="full-loader" *ngIf="isLoading">
+  <div class="loader"></div>
+  <p>Decoding AI insights...</p>
+</div>
+
+<div class="error-state" *ngIf="!isLoading && error">
+  <p>{{ error }}</p>
+  <button routerLink="/home">Back Home</button>
+</div>
+
+<!-- Refresh Modal -->
+<div class="modal-overlay" *ngIf="showRefreshModal" (click)="showRefreshModal = false">
+  <div class="modal-content panel" (click)="$event.stopPropagation()">
+    <h2>Re-run Analysis</h2>
+    
+    <div class="form-group">
+      <label>Time Interval (Price Action)</label>
+      <select [(ngModel)]="refreshParams.interval">
+        <option value="1m">1 Minute</option>
+        <option value="5m">5 Minutes</option>
+        <option value="15m">15 Minutes</option>
+        <option value="1h">1 Hour</option>
+        <option value="1d">1 Day</option>
+        <option value="1wk">1 Week</option>
+        <option value="1mo">1 Month</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Historical Range</label>
+      <select [(ngModel)]="refreshParams.range">
+        <option value="1d">1 Day</option>
+        <option value="5d">5 Days</option>
+        <option value="1mo">1 Month</option>
+        <option value="3mo">3 Months</option>
+        <option value="6mo">6 Months</option>
+        <option value="1y">1 Year</option>
+        <option value="2y">2 Years</option>
+        <option value="5y">5 Years</option>
+        <option value="max">Max</option>
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn cancel" (click)="showRefreshModal = false">Cancel</button>
+      <button class="btn confirm" (click)="confirmRefresh()">Trigger Refresh</button>
+    </div>
+  </div>
+</div>

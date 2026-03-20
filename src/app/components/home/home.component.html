@@ -1,0 +1,184 @@
+<div class="home-shell">
+  <header class="main-header">
+    <div class="brand">
+      <div class="logo-mini" routerLink="/home" style="cursor: pointer;" title="Back to Dashboard">{{ config.logoText }}</div>
+      <h2>{{ config.shortName }} Dashboard</h2>
+    </div>
+    <div class="header-actions">
+      <button class="action-btn select-all-btn" *ngIf="isSelectionMode" (click)="selectAll()">Select All</button>
+      <button class="action-btn delete-btn" *ngIf="isSelectionMode" (click)="deleteSelected()">Delete Selected</button>
+      <button class="action-btn cancel-btn" *ngIf="isSelectionMode" (click)="clearSelection()">Cancel</button>
+      <button class="action-btn refresh-btn" *ngIf="!isServerOffline && !isSelectionMode" (click)="refreshAll()">⟳ Refresh</button>
+      <button class="add-btn" (click)="showAddModal = true" *ngIf="!isServerOffline && !isSelectionMode">+ Add Holding</button>
+      
+      <div class="profile-dropdown-container" *ngIf="!isServerOffline">
+        <button class="profile-btn" [class.active]="isProfileMenuOpen" (click)="toggleProfileMenu($event)">
+          <div class="avatar">V</div>
+        </button>
+        <div class="dropdown-menu panel" *ngIf="isProfileMenuOpen" (click)="$event.stopPropagation()">
+          <div class="dropdown-header">
+            <span class="user-name">Account Settings</span>
+          </div>
+          <button class="dropdown-item" (click)="openImportModal()">
+            <span class="icon">📥</span> Import Portfolio
+          </button>
+          <button class="dropdown-item danger" (click)="logout()">
+            <span class="icon">🚪</span> Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- Empty State -->
+    <section class="empty-state panel" *ngIf="!isLoading && holdings.length === 0 && !isServerOffline">
+      <div class="empty-icon shadow-glow">📊</div>
+      <h3>Welcome to {{ config.shortName }}</h3>
+      <p>You don't have any holdings yet. Get started by adding demo data or importing your portfolio.</p>
+      <button class="action-btn primary" (click)="addDemoHoldings()" [disabled]="isActionLoading">
+        {{ isActionLoading ? 'Adding...' : 'Add Demo Holdings' }}
+      </button>
+    </section>
+
+    <!-- Error/Offline State -->
+    <section class="empty-state panel error-state" *ngIf="!isLoading && error && (holdings.length === 0 || isServerOffline)">
+      <div class="empty-icon shadow-glow">{{ isServerOffline ? '🔌' : '⚠️' }}</div>
+      <h3>{{ isServerOffline ? 'Server Offline' : 'Something went wrong' }}</h3>
+      <p>{{ error }}</p>
+      <button class="action-btn primary" (click)="loadData()" [disabled]="isActionLoading">
+        Retry Connection
+      </button>
+    </section>
+
+    <!-- Portfolio Summary -->
+    <section class="summary-section fade-in" *ngIf="holdings.length > 0">
+      <div class="summary-card panel shadow-glow">
+        <div class="summary-item">
+          <span class="label">Total Assets</span>
+          <span class="value main">{{ formatCurrency(totalValue) }}</span>
+        </div>
+        <div class="summary-divider" *ngIf="demoValue > 0"></div>
+        <div class="summary-item demo" *ngIf="demoValue > 0">
+          <span class="label">Demo Portion</span>
+          <span class="value">{{ formatCurrency(demoValue) }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Holdings Grid -->
+    <section class="holdings-section" *ngIf="holdings.length > 0">
+      <div class="section-header">
+        <h3>Current Portfolio</h3>
+        <button class="small-btn" (click)="triggerAnalysis()" [disabled]="isActionLoading">
+          {{ isActionLoading ? 'Processing...' : 'Run New AI Analysis' }}
+        </button>
+      </div>
+      <div class="scroll-wrapper">
+        <button class="nav-arrow left" (click)="scroll('left')" aria-label="Scroll left">‹</button>
+        <div class="holdings-grid" #scrollContainer>
+          <div class="holding-card panel" *ngFor="let h of holdings" (click)="toggleHoldingSelection(h.id, $event)">
+            <div class="selection-overlay" *ngIf="selectedHoldingIds.has(h.id)">
+               <span class="check">✓</span>
+            </div>
+            <header>
+              <div class="symbol-row">
+                <span class="symbol">{{ h.tradingSymbol }}</span>
+                <span class="demo-badge" *ngIf="h.platform?.toString()?.includes('DEMO')">DEMO</span>
+              </div>
+              <span class="qty">{{ h.quantity }} Units</span>
+            </header>
+            <div class="price-info">
+              <div class="row">
+                <span class="label">Avg Buy</span>
+                <span class="value">{{ formatCurrency(h.averagePrice) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="nav-arrow right" (click)="scroll('right')" aria-label="Scroll right">›</button>
+      </div>
+    </section>
+
+    <!-- Analysis History -->
+    <section class="history-section" *ngIf="recentAnalyses.length > 0">
+      <div class="section-header">
+        <h3>Analysis History</h3>
+      </div>
+      <div class="history-list">
+        <div class="history-item panel clickable" *ngFor="let a of recentAnalyses" (click)="toggleAnalysisSelection(a.id, $event)" [class.selected]="selectedAnalysisIds.has(a.id)">
+          <div class="history-info">
+            <span class="date">{{ a.createdAt | date:'medium' }}</span>
+            <span class="score" [class.high]="a.diversificationScore === 'EXCELLENT'" [class.failed]="a.status === 'failed' && !a._count?.snapshots" [class.partial]="a.status === 'failed' && a._count?.snapshots" [class.running]="a.status === 'refreshing'">
+              <ng-container *ngIf="a.status === 'failed'">
+                {{ a._count?.snapshots ? 'PARTIAL (' + a._count?.snapshots + ' Items)' : 'ANALYSIS FAILED' }}
+              </ng-container>
+              <ng-container *ngIf="a.status === 'refreshing'">
+                 ⚙️ {{ a._count?.snapshots ? a._count?.snapshots + ' Processed...' : 'REFRESHING...' }}
+              </ng-container>
+              <ng-container *ngIf="a.status === 'completed'">
+                {{ a.diversificationScore || 'AI Snapshot' }}
+              </ng-container>
+            </span>
+            <div class="fail-reason" *ngIf="a.status === 'failed'">{{ a.portfolioSummary }}</div>
+            <div class="item-actions">
+                <button class="view-btn" *ngIf="a.status === 'completed' || a.status === 'failed' || a.status === 'refreshing'" [routerLink]="['/analysis', a.id]" (click)="$event.stopPropagation()">View Details</button>
+                <button class="retry-inline-btn" *ngIf="a.status === 'failed'" (click)="retryAnalysis(a.id, $event)">↻ Retry</button>
+            </div>
+          </div>
+          <div class="arrow">→</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="full-loader" *ngIf="isLoading">
+  <div class="loader"></div>
+  <p>Loading your financial galaxy...</p>
+</div>
+
+<app-add-holding 
+  *ngIf="showAddModal" 
+  (close)="showAddModal = false" 
+  (added)="loadData()">
+</app-add-holding>
+
+<!-- Import Modal -->
+<div class="modal-overlay" *ngIf="showImportModalDialog">
+  <div class="modal-content panel fade-in glass-box" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2><span class="icon">📥</span> Import Portfolio</h2>
+      <button class="close-btn" (click)="showImportModalDialog = false">✕</button>
+    </div>
+    
+    <div class="modal-body">
+      <div class="form-group pnl-group">
+        <label>Select Platform</label>
+        <select [(ngModel)]="importPayload.platform" class="form-input custom-select">
+          <option value="groww">Groww</option>
+          <option value="zerodha" disabled>Zerodha (Coming Soon)</option>
+        </select>
+      </div>
+
+      <div class="form-group pnl-group">
+        <label>Platform API Key / User ID</label>
+        <input type="text" [(ngModel)]="importPayload.apiKey" class="form-input" placeholder="Enter API Key">
+        <span class="hinttext">Required to authenticate with your broker.</span>
+      </div>
+
+      <div class="form-group pnl-group" *ngIf="importPayload.platform === 'groww'">
+        <label>API Secret / Auth Token</label>
+        <input type="password" [(ngModel)]="importPayload.apiSecret" class="form-input" placeholder="Enter API Secret or Token">
+        <span class="hinttext">Groww integration requires an API secret.</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="action-btn cancel-btn" (click)="showImportModalDialog = false">Cancel</button>
+      <button type="button" class="action-btn primary" (click)="submitImport()" [disabled]="!importPayload.apiKey || (importPayload.platform === 'groww' && !importPayload.apiSecret) || isActionLoading">
+        {{ isActionLoading ? 'Importing...' : 'Import Data' }}
+      </button>
+    </div>
+  </div>
+</div>

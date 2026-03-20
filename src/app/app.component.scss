@@ -1,0 +1,52 @@
+.app-shell {
+  position: relative;
+}
+
+.app-header p {
+  margin: 0.2rem 0 0;
+  color: rgba(245, 245, 245, 0.65);
+  font-size: 0.95rem;
+}
+
+.panel .value.positive {
+  color: #4ade80;
+}
+
+.panel .value.negative {
+  color: #fb7185;
+}
+
+.stock-card .tag.positive {
+  border-color: rgba(74, 222, 128, 0.7);
+  background: rgba(74, 222, 128, 0.15);
+}
+
+.stock-card .tag.negative {
+  border-color: rgba(251, 113, 133, 0.7);
+  background: rgba(251, 113, 133, 0.15);
+}
+
+.stock-card .tag.neutral {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.diversification-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(135deg, #4b6efb, #f97316);
+}
